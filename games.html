@@ -509,6 +509,49 @@ header {
 }
 
 .dl-all:hover { opacity: 1; }
+.mgr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 1rem;
+}
+.mgr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(560px, 100%);
+  max-height: 80vh;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+}
+.mgr-head { display: flex; align-items: center; justify-content: space-between; }
+.mgr-head h3 { margin: 0; font-size: 1.05rem; }
+.mgr-x { background: none; border: none; color: inherit; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.mgr-tabs { display: flex; gap: 0.5rem; }
+.mgr-tabs button {
+  font: inherit; font-size: 0.85rem; padding: 0.35rem 0.8rem; cursor: pointer;
+  color: var(--text); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.mgr-tabs button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+#mgrSearch {
+  font: inherit; padding: 0.4rem 0.6rem; color: var(--text); background: var(--bg-secondary);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.mgr-list { overflow-y: auto; min-height: 120px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.mgr-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border-light); }
+.mgr-row:last-child { border-bottom: none; }
+.mgr-row small { display: block; color: var(--text-muted); }
+.mgr-empty { padding: 1.2rem; text-align: center; color: var(--text-muted); }
+.mgr-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.8rem; color: var(--text-muted); }
+
 .dl-all:disabled { cursor: default; opacity: 0.6; }
 
 .logo {
@@ -1141,6 +1184,7 @@ footer {
             <div class="brand">
                 <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
                 <button id="dlAll" class="dl-all" type="button" title="Download every game and cover to this device's cache" onclick="downloadAllGames()">Download all</button>
+                <button id="manageBtn" class="dl-all" type="button" title="See and delete downloaded games and covers" onclick="openManager()">Manage</button>
             </div>
             <div class="search-container">
                 <input type="search" id="searchBar" enterkeyhint="done" autocapitalize="none" autocorrect="off" placeholder="Search zones..." oninput="filterZones()">
@@ -1177,7 +1221,25 @@ footer {
         </details>
     </main>
 
-     <div id="zoneViewer">
+     <div id="dlManager" class="mgr-overlay" onclick="if (event.target === this) closeManager()">
+        <div class="mgr-panel" role="dialog" aria-label="Manage games and covers">
+            <div class="mgr-head">
+                <h3>Manage games and covers</h3>
+                <button type="button" class="mgr-x" onclick="closeManager()" aria-label="Close">&times;</button>
+            </div>
+            <div class="mgr-tabs">
+                <button type="button" id="mgrTabGame" onclick="setMgrTab('game')">Games</button>
+                <button type="button" id="mgrTabCover" onclick="setMgrTab('cover')">Covers</button>
+            </div>
+            <input id="mgrSearch" type="search" placeholder="Filter..." oninput="renderManagerList()">
+            <div id="mgrList" class="mgr-list"></div>
+            <div class="mgr-foot">
+                <span id="mgrUsage">Deleted items download again when you open them online.</span>
+                <button type="button" class="dl-all" onclick="deleteAllInTab()">Delete all</button>
+            </div>
+        </div>
+    </div>
+    <div id="zoneViewer">
         <div class="zone-header">
             <div class="zone-title">
                 <h2 id="zoneName">zone</h2>
@@ -1283,6 +1345,83 @@ async function downloadAllGames() {
     btn.textContent = msg;
     btn.disabled = false;
     setTimeout(() => { btn.textContent = label; }, 6000);
+}
+
+let mgrTab = 'game';
+let mgrData = { game: [], cover: [] };
+const escapeHTML = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function openManager() {
+    document.getElementById('dlManager').style.display = 'flex';
+    await renderManager();
+}
+function closeManager() { document.getElementById('dlManager').style.display = 'none'; }
+function setMgrTab(tab) { mgrTab = tab; renderManagerList(); }
+
+async function renderManager() {
+    mgrData = { game: [], cover: [] };
+    if ('caches' in window) {
+        const names = new Map();
+        zones.forEach(z => {
+            try { if (z.cover) names.set(new URL(zoneURL(z.cover)).pathname, z.name); } catch (e) {}
+            try { if (z.url && !String(z.url).startsWith('http')) names.set(new URL(zoneURL(z.url)).pathname, z.name); } catch (e) {}
+        });
+        const cache = await caches.open('gn-cache-v1');
+        for (const req of await cache.keys()) {
+            const u = new URL(req.url);
+            const kind = u.hostname === 'raw.githack.com' ? 'game' : u.hostname === 'raw.githubusercontent.com' ? 'cover' : null;
+            if (!kind) continue;
+            let file = u.pathname.split('/').pop();
+            try { file = decodeURIComponent(file); } catch (e) {}
+            mgrData[kind].push({ key: req.url, file, name: names.get(u.pathname) || file });
+        }
+        const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true });
+        mgrData.game.sort(byName);
+        mgrData.cover.sort(byName);
+    }
+    renderManagerList();
+    try {
+        const est = await navigator.storage.estimate();
+        document.getElementById('mgrUsage').textContent = 'Using ' + (est.usage / 1048576).toFixed(1) + ' MB. Deleted items download again when you open them online.';
+    } catch (e) {}
+}
+
+function renderManagerList() {
+    const q = document.getElementById('mgrSearch').value.trim().toLowerCase();
+    document.getElementById('mgrTabGame').textContent = 'Games (' + mgrData.game.length.toLocaleString() + ')';
+    document.getElementById('mgrTabCover').textContent = 'Covers (' + mgrData.cover.length.toLocaleString() + ')';
+    document.getElementById('mgrTabGame').classList.toggle('active', mgrTab === 'game');
+    document.getElementById('mgrTabCover').classList.toggle('active', mgrTab === 'cover');
+    const all = mgrData[mgrTab];
+    const items = q ? all.filter(it => (it.name + ' ' + it.file).toLowerCase().includes(q)) : all;
+    const box = document.getElementById('mgrList');
+    if (!items.length) {
+        box.innerHTML = '<div class="mgr-empty">' + (all.length ? 'No matches.' : 'Nothing downloaded yet. Press "Download all".') + '</div>';
+        return;
+    }
+    box.innerHTML = items.map((it, i) =>
+        '<div class="mgr-row"><div>' + escapeHTML(it.name) + (it.name !== it.file ? '<small>' + escapeHTML(it.file) + '</small>' : '') +
+        '</div><button type="button" class="dl-all" data-key="' + escapeHTML(it.key) + '">Delete</button></div>'
+    ).join('');
+}
+
+document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('#mgrList button[data-key]');
+    if (!btn) return;
+    const cache = await caches.open('gn-cache-v1');
+    await cache.delete(btn.dataset.key);
+    const gone = mgrData[mgrTab].findIndex(it => it.key === btn.dataset.key);
+    if (gone >= 0) mgrData[mgrTab].splice(gone, 1);
+    renderManagerList();
+});
+
+async function deleteAllInTab() {
+    const items = mgrData[mgrTab];
+    if (!items.length) return;
+    if (!confirm('Delete all ' + items.length.toLocaleString() + (mgrTab === 'game' ? ' downloaded games' : ' downloaded covers') + ' from this device?')) return;
+    const cache = await caches.open('gn-cache-v1');
+    for (const it of items) await cache.delete(it.key);
+    await renderManager();
 }
 let zones = [];
 const featuredContainer = document.getElementById('featuredZones');
