@@ -73,6 +73,7 @@
       var localRoute=abs.pathname+abs.search;
       if (abs.pathname.indexOf(ROUTE)===0 && originalURL(localRoute)!==localRoute) return localRoute+abs.hash;
       if (abs.origin === location.origin) return u;
+      if (abs.hostname.toLowerCase() === 'cdn.jsdelivr.net' && abs.pathname.indexOf('/gh/freebuisness/covers@main/') === 0) return abs.href;
       if (!allowed(abs.host)) return u;
       return routeFor(abs.href) || u;
     } catch (e) { return u; }
