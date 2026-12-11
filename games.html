@@ -73,6 +73,7 @@
       var localRoute=abs.pathname+abs.search;
       if (abs.pathname.indexOf(ROUTE)===0 && originalURL(localRoute)!==localRoute) return localRoute+abs.hash;
       if (abs.origin === location.origin) return u;
+      if (abs.hostname.toLowerCase() === 'raw.githubusercontent.com' && abs.pathname.indexOf('/freebuisness/covers/main/') === 0) return abs.href;
       if (!allowed(abs.host)) return u;
       return routeFor(abs.href) || u;
     } catch (e) { return u; }
@@ -1221,7 +1222,7 @@ const searchBar = document.getElementById('searchBar');
 const sortOptions = document.getElementById('sortOptions');
 const filterOptions = document.getElementById('filterOptions');
 let zonesURL = "https://cdn.jsdelivr.net/gh/freebuisness/assets@main/zones.json";
-const coverURL = "https://cdn.jsdelivr.net/gh/freebuisness/covers@main/";
+const coverURL = "https://raw.githubusercontent.com/freebuisness/covers/main";
 const htmlURL = "https://cdn.jsdelivr.net/gh/freebuisness/html@main/";
 function zoneURL(u) {
     return (u + "").replace("{COVER_URL}", coverURL).replace("{HTML_URL}", htmlURL);
