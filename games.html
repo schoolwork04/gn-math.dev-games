@@ -509,6 +509,8 @@ header {
 }
 
 .dl-all:hover { opacity: 1; }
+.info-icon { width: 18px; height: 18px; margin-left: -0.35rem; cursor: help; opacity: 0.8; }
+.info-icon:hover, .info-icon:focus { opacity: 1; }
 .mgr-overlay {
   position: fixed;
   inset: 0;
@@ -1184,6 +1186,7 @@ footer {
             <div class="brand">
                 <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
                 <button id="dlAll" class="dl-all" type="button" title="Cache every game and cover on this device" onclick="downloadAllGames()">Cache all</button>
+                <img src="info.svg" class="info-icon" alt="Why cache? Saving games and covers on your device makes everything load faster, and cached games can work offline." title="Why cache? Saving games and covers on your device makes everything load faster, and cached games can work offline." tabindex="0" onclick="alert(this.alt)">
                 <button id="manageBtn" class="dl-all" type="button" title="See and delete cached games and covers" onclick="openManager()">Manage</button>
             </div>
             <div class="search-container">

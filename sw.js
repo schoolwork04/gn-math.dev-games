@@ -2,7 +2,7 @@
 // Bump CACHE to force everything to re-download (e.g. if covers change).
 const CACHE = 'gn-cache-v1';
 const SCOPE = self.registration.scope;
-const SHELL = ['games.html', 'gn-mathtitle.png', 'refresh-icon.png', 'setting.png', 'favicon.png'];
+const SHELL = ['games.html', 'gn-mathtitle.png', 'refresh-icon.png', 'setting.png', 'favicon.png', 'info.svg'];
 const SOURCES = [
   ['raw.githubusercontent.com', '/freebuisness/covers/'],
   ['raw.githack.com', '/freebuisness/html/'],
