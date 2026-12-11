@@ -493,6 +493,9 @@ header {
 }
 
 .dl-all {
+  max-width: 20rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: inherit;
   font-size: 0.8rem;
   padding: 0.35rem 0.7rem;
@@ -1241,35 +1244,45 @@ async function downloadAllGames() {
     const btn = document.getElementById('dlAll');
     if (!('caches' in window)) { alert('This browser/page cannot store downloads (needs https).'); return; }
     if (!zones.length) { alert('Games are still loading, try again in a moment.'); return; }
-    const urls = new Set();
+    const items = new Map();
     zones.forEach(z => {
-        if (z.cover) urls.add(zoneURL(z.cover));
-        if (z.url && !String(z.url).startsWith('http')) urls.add(zoneURL(z.url));
+        if (z.cover) items.set(zoneURL(z.cover), 'cover');
+        if (z.url && !String(z.url).startsWith('http')) items.set(zoneURL(z.url), 'game');
     });
-    const list = [...urls].filter(u => u.startsWith('http'));
+    const list = [...items].filter(([u]) => u.startsWith('http'));
     const label = btn.textContent;
     btn.disabled = true;
     try { navigator.storage?.persist?.(); } catch (e) {}
     const cache = await caches.open('gn-cache-v1'); // same cache sw.js reads from
-    let done = 0, failed = 0, next = 0;
+    const got = { game: 0, cover: 0 };
+    let started = 0, failed = 0, next = 0;
     async function worker() {
         while (next < list.length) {
-            const u = new URL(list[next++]);
+            const [href, kind] = list[next++];
+            const u = new URL(href);
             const key = u.origin + u.pathname;
+            let name = u.pathname.split('/').pop();
+            try { name = decodeURIComponent(name); } catch (e) {}
             try {
                 if (!(await cache.match(key))) {
+                    btn.textContent = 'Downloading ' + name + ' (' + (++started).toLocaleString() + '/' + list.length.toLocaleString() + ')';
                     const res = await fetch(key, { mode: 'cors' });
                     if (!res.ok) throw Error(res.status);
                     await cache.put(key, res);
+                    got[kind]++;
                 }
             } catch (e) { failed++; }
-            btn.textContent = 'Download ' + (++done).toLocaleString() + '/' + list.length.toLocaleString();
         }
     }
     await Promise.all(Array.from({ length: 6 }, worker));
-    btn.textContent = failed ? 'Done, ' + failed + ' failed (retry)' : 'Downloaded \u2713';
+    const plural = (n, w) => n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's');
+    let msg = (got.game || got.cover)
+        ? 'Downloaded ' + plural(got.game, 'game') + ' and ' + plural(got.cover, 'game cover')
+        : 'Everything is already downloaded';
+    if (failed) msg += ', ' + failed.toLocaleString() + ' failed (click to retry)';
+    btn.textContent = msg;
     btn.disabled = false;
-    setTimeout(() => { btn.textContent = label; }, 4000);
+    setTimeout(() => { btn.textContent = label; }, 6000);
 }
 let zones = [];
 const featuredContainer = document.getElementById('featuredZones');
