@@ -94,7 +94,7 @@ async function serveGame(url) {
       res = await fetch(key, { mode: 'cors' });
       if (res.ok) await cache.put(key, res.clone());
     } catch (err) {
-      return new Response('This game is not downloaded and you are offline. Press "Download all" while online.', {
+      return new Response('This game is not cached and you are offline. Press "Cache all" while online.', {
         status: 503, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       });
     }

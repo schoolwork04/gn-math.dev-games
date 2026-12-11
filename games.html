@@ -1183,8 +1183,8 @@ footer {
         <div class="header-content">
             <div class="brand">
                 <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
-                <button id="dlAll" class="dl-all" type="button" title="Download every game and cover to this device's cache" onclick="downloadAllGames()">Download all</button>
-                <button id="manageBtn" class="dl-all" type="button" title="See and delete downloaded games and covers" onclick="openManager()">Manage</button>
+                <button id="dlAll" class="dl-all" type="button" title="Cache every game and cover on this device" onclick="downloadAllGames()">Cache all</button>
+                <button id="manageBtn" class="dl-all" type="button" title="See and delete cached games and covers" onclick="openManager()">Manage</button>
             </div>
             <div class="search-container">
                 <input type="search" id="searchBar" enterkeyhint="done" autocapitalize="none" autocorrect="off" placeholder="Search zones..." oninput="filterZones()">
@@ -1234,7 +1234,7 @@ footer {
             <input id="mgrSearch" type="search" placeholder="Filter..." oninput="renderManagerList()">
             <div id="mgrList" class="mgr-list"></div>
             <div class="mgr-foot">
-                <span id="mgrUsage">Deleted items download again when you open them online.</span>
+                <span id="mgrUsage">Deleted items get cached again when you open them online.</span>
                 <button type="button" class="dl-all" onclick="deleteAllInTab()">Delete all</button>
             </div>
         </div>
@@ -1304,7 +1304,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 
 async function downloadAllGames() {
     const btn = document.getElementById('dlAll');
-    if (!('caches' in window)) { alert('This browser/page cannot store downloads (needs https).'); return; }
+    if (!('caches' in window)) { alert('This browser/page cannot cache games (needs https).'); return; }
     if (!zones.length) { alert('Games are still loading, try again in a moment.'); return; }
     const items = new Map();
     zones.forEach(z => {
@@ -1327,7 +1327,7 @@ async function downloadAllGames() {
             try { name = decodeURIComponent(name); } catch (e) {}
             try {
                 if (!(await cache.match(key))) {
-                    btn.textContent = 'Downloading ' + name + ' (' + (++started).toLocaleString() + '/' + list.length.toLocaleString() + ')';
+                    btn.textContent = 'Caching ' + name + ' (' + (++started).toLocaleString() + '/' + list.length.toLocaleString() + ')';
                     const res = await fetch(key, { mode: 'cors' });
                     if (!res.ok) throw Error(res.status);
                     await cache.put(key, res);
@@ -1339,8 +1339,8 @@ async function downloadAllGames() {
     await Promise.all(Array.from({ length: 6 }, worker));
     const plural = (n, w) => n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's');
     let msg = (got.game || got.cover)
-        ? 'Downloaded ' + plural(got.game, 'game') + ' and ' + plural(got.cover, 'game cover')
-        : 'Everything is already downloaded';
+        ? 'Cached ' + plural(got.game, 'game') + ' and ' + plural(got.cover, 'cover')
+        : 'Everything is already cached';
     if (failed) msg += ', ' + failed.toLocaleString() + ' failed (click to retry)';
     btn.textContent = msg;
     btn.disabled = false;
@@ -1382,7 +1382,7 @@ async function renderManager() {
     renderManagerList();
     try {
         const est = await navigator.storage.estimate();
-        document.getElementById('mgrUsage').textContent = 'Using ' + (est.usage / 1048576).toFixed(1) + ' MB. Deleted items download again when you open them online.';
+        document.getElementById('mgrUsage').textContent = 'Using ' + (est.usage / 1048576).toFixed(1) + ' MB. Deleted items get cached again when you open them online.';
     } catch (e) {}
 }
 
@@ -1396,7 +1396,7 @@ function renderManagerList() {
     const items = q ? all.filter(it => (it.name + ' ' + it.file).toLowerCase().includes(q)) : all;
     const box = document.getElementById('mgrList');
     if (!items.length) {
-        box.innerHTML = '<div class="mgr-empty">' + (all.length ? 'No matches.' : 'Nothing downloaded yet. Press "Download all".') + '</div>';
+        box.innerHTML = '<div class="mgr-empty">' + (all.length ? 'No matches.' : 'Nothing cached yet. Press "Cache all".') + '</div>';
         return;
     }
     box.innerHTML = items.map((it, i) =>
@@ -1418,7 +1418,7 @@ document.addEventListener('click', async (e) => {
 async function deleteAllInTab() {
     const items = mgrData[mgrTab];
     if (!items.length) return;
-    if (!confirm('Delete all ' + items.length.toLocaleString() + (mgrTab === 'game' ? ' downloaded games' : ' downloaded covers') + ' from this device?')) return;
+    if (!confirm('Delete all ' + items.length.toLocaleString() + (mgrTab === 'game' ? ' cached games' : ' cached covers') + ' from this device?')) return;
     const cache = await caches.open('gn-cache-v1');
     for (const it of items) await cache.delete(it.key);
     await renderManager();
