@@ -509,6 +509,19 @@ header {
 }
 
 .dl-all:hover { opacity: 1; }
+.split { position: relative; display: flex; align-items: center; gap: 0.25rem; }
+.dl-caret { padding: 0.35rem 0.5rem; }
+.dl-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 1000; min-width: 9rem;
+  display: flex; flex-direction: column; padding: 0.25rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+}
+.dl-menu[hidden] { display: none; }
+.dl-menu button {
+  font: inherit; font-size: 0.85rem; text-align: left; padding: 0.4rem 0.6rem;
+  background: none; border: none; color: var(--text); cursor: pointer; border-radius: 6px;
+}
+.dl-menu button:hover { background: var(--surface-hover); }
 .info-icon { width: 18px; height: 18px; margin-left: -0.35rem; cursor: help; opacity: 0.8; }
 .info-icon:hover, .info-icon:focus { opacity: 1; }
 .mgr-overlay {
@@ -1185,7 +1198,14 @@ footer {
         <div class="header-content">
             <div class="brand">
                 <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
-                <button id="dlAll" class="dl-all" type="button" title="Cache every game and cover on this device" onclick="downloadAllGames()">Cache all</button>
+                <div class="split">
+                    <button id="dlAll" class="dl-all" type="button" title="Cache every game and cover on this device" onclick="downloadAllGames()">Cache all</button>
+                    <button id="dlMenuBtn" class="dl-all dl-caret" type="button" aria-label="More caching options" aria-haspopup="true" onclick="toggleCacheMenu(event)">&#9662;</button>
+                    <div id="dlMenu" class="dl-menu" hidden>
+                        <button type="button" onclick="downloadAllGames('game')">Cache games</button>
+                        <button type="button" onclick="downloadAllGames('cover')">Cache covers</button>
+                    </div>
+                </div>
                 <img src="info.svg" class="info-icon" alt="Why cache? Saving games and covers on your device makes everything load faster, and cached games can work offline." title="Why cache? Saving games and covers on your device makes everything load faster, and cached games can work offline." tabindex="0" onclick="alert(this.alt)">
                 <button id="manageBtn" class="dl-all" type="button" title="See and delete cached games and covers" onclick="openManager()">Manage</button>
             </div>
@@ -1305,14 +1325,16 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
-async function downloadAllGames() {
+async function downloadAllGames(kind) {
     const btn = document.getElementById('dlAll');
+    document.getElementById('dlMenu').hidden = true;
+    if (btn.disabled) return;
     if (!('caches' in window)) { alert('This browser/page cannot cache games (needs https).'); return; }
     if (!zones.length) { alert('Games are still loading, try again in a moment.'); return; }
     const items = new Map();
     zones.forEach(z => {
-        if (z.cover) items.set(zoneURL(z.cover), 'cover');
-        if (z.url && !String(z.url).startsWith('http')) items.set(zoneURL(z.url), 'game');
+        if (z.cover && kind !== 'game') items.set(zoneURL(z.cover), 'cover');
+        if (z.url && !String(z.url).startsWith('http') && kind !== 'cover') items.set(zoneURL(z.url), 'game');
     });
     const list = [...items].filter(([u]) => u.startsWith('http'));
     const label = btn.textContent;
@@ -1341,14 +1363,24 @@ async function downloadAllGames() {
     }
     await Promise.all(Array.from({ length: 6 }, worker));
     const plural = (n, w) => n.toLocaleString() + ' ' + w + (n === 1 ? '' : 's');
+    const parts = [];
+    if (kind !== 'cover') parts.push(plural(got.game, 'game'));
+    if (kind !== 'game') parts.push(plural(got.cover, 'cover'));
     let msg = (got.game || got.cover)
-        ? 'Cached ' + plural(got.game, 'game') + ' and ' + plural(got.cover, 'cover')
+        ? 'Cached ' + parts.join(' and ')
         : 'Everything is already cached';
     if (failed) msg += ', ' + failed.toLocaleString() + ' failed (click to retry)';
     btn.textContent = msg;
     btn.disabled = false;
     setTimeout(() => { btn.textContent = label; }, 6000);
 }
+
+function toggleCacheMenu(e) {
+    e.stopPropagation();
+    const menu = document.getElementById('dlMenu');
+    menu.hidden = !menu.hidden;
+}
+document.addEventListener('click', () => { const menu = document.getElementById('dlMenu'); if (menu) menu.hidden = true; });
 
 let mgrTab = 'game';
 let mgrData = { game: [], cover: [] };
