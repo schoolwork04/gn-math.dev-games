@@ -1207,6 +1207,9 @@ const htmlURL = "https://raw.githack.com/freebuisness/html/main";
 function zoneURL(u) {
     return (u + "").replace("{COVER_URL}", coverURL).replace("{HTML_URL}", htmlURL);
 }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 let zones = [];
 const featuredContainer = document.getElementById('featuredZones');
 function toTitleCase(str) {
@@ -1234,7 +1237,7 @@ async function listZones() {
                         window.open(zone.url, "_blank");
                     } else {
                         const url = zoneURL(zone.url);
-                        fetch(url+"?t="+Date.now()).then(response => response.text()).then(html => {
+                        fetch(url).then(response => response.text()).then(html => {
                             document.documentElement.innerHTML = injectZoneBase(html, url);
                             const popup = document.createElement("div");
                             popup.style.position = "fixed";
@@ -1469,7 +1472,7 @@ function openZone(file) {
         window.open(file.url, "_blank");
     } else {
         const url = zoneURL(file.url);
-        fetch(url+"?t="+Date.now()).then(response => response.text()).then(html => {
+        fetch(url).then(response => response.text()).then(html => {
             if (zoneFrame.contentDocument === null) {
                 zoneFrame = document.createElement("iframe");
                 zoneFrame.id = "zoneFrame";
