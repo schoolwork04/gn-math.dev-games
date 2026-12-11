@@ -1263,7 +1263,7 @@ async function downloadAllGames() {
                     await cache.put(key, res);
                 }
             } catch (e) { failed++; }
-            btn.textContent = 'Downloading ' + (++done) + '/' + list.length;
+            btn.textContent = 'Download ' + (++done).toLocaleString() + '/' + list.length.toLocaleString();
         }
     }
     await Promise.all(Array.from({ length: 6 }, worker));
