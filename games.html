@@ -485,6 +485,29 @@ header {
     gap: 1.25rem;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.dl-all {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+.dl-all:hover { opacity: 1; }
+.dl-all:disabled { cursor: default; opacity: 0.6; }
+
 .logo {
   display: flex;
   align-items: center;
@@ -1112,7 +1135,10 @@ footer {
     
     <header>
         <div class="header-content">
-            <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
+            <div class="brand">
+                <div class="logo"><img src="gn-mathtitle.png" alt="Logo"></div>
+                <button id="dlAll" class="dl-all" type="button" title="Download every game and cover to this device's cache" onclick="downloadAllGames()">Download all</button>
+            </div>
             <div class="search-container">
                 <input type="search" id="searchBar" enterkeyhint="done" autocapitalize="none" autocorrect="off" placeholder="Search zones..." oninput="filterZones()">
                 <select id="sortOptions" onchange="sortZones()">
@@ -1209,6 +1235,41 @@ function zoneURL(u) {
 }
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+async function downloadAllGames() {
+    const btn = document.getElementById('dlAll');
+    if (!('caches' in window)) { alert('This browser/page cannot store downloads (needs https).'); return; }
+    if (!zones.length) { alert('Games are still loading, try again in a moment.'); return; }
+    const urls = new Set();
+    zones.forEach(z => {
+        if (z.cover) urls.add(zoneURL(z.cover));
+        if (z.url && !String(z.url).startsWith('http')) urls.add(zoneURL(z.url));
+    });
+    const list = [...urls].filter(u => u.startsWith('http'));
+    const label = btn.textContent;
+    btn.disabled = true;
+    try { navigator.storage?.persist?.(); } catch (e) {}
+    const cache = await caches.open('gn-cache-v1'); // same cache sw.js reads from
+    let done = 0, failed = 0, next = 0;
+    async function worker() {
+        while (next < list.length) {
+            const u = new URL(list[next++]);
+            const key = u.origin + u.pathname;
+            try {
+                if (!(await cache.match(key))) {
+                    const res = await fetch(key, { mode: 'cors' });
+                    if (!res.ok) throw Error(res.status);
+                    await cache.put(key, res);
+                }
+            } catch (e) { failed++; }
+            btn.textContent = 'Downloading ' + (++done) + '/' + list.length;
+        }
+    }
+    await Promise.all(Array.from({ length: 6 }, worker));
+    btn.textContent = failed ? 'Done, ' + failed + ' failed (retry)' : 'Downloaded \u2713';
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = label; }, 4000);
 }
 let zones = [];
 const featuredContainer = document.getElementById('featuredZones');
