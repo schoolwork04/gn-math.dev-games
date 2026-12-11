@@ -1541,7 +1541,12 @@ function openZone(file) {
             }
             const frameURL = new URL(window.__gnl?.r(url)||url,location.href);
             frameURL.searchParams.set('__gn_view','1');
-            zoneFrame.src = frameURL.href;
+            let frameSrc = frameURL.href;
+            // With the service worker active, open the game from a same-origin path so it works offline.
+            if (navigator.serviceWorker?.controller && url.startsWith(htmlURL + '/')) {
+                frameSrc = new URL('__game/' + url.slice(htmlURL.length + 1), location.href).href;
+            }
+            zoneFrame.src = frameSrc;
             document.getElementById('zoneName').textContent = file.name;
             document.getElementById('zoneId').textContent = file.id;
             const authorEl = document.getElementById('zoneAuthor');
