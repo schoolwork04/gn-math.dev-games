@@ -1517,10 +1517,28 @@ function openZone(file) {
 }
 
 function aboutBlank() {
-    let zone = zoneURL(zones.find(zone => zone.id + '' === document.getElementById('zoneId').textContent).url);
+    const file = zones.find(zone => zone.id + '' === document.getElementById('zoneId').textContent);
+    if (!file) {
+        alert("Unable to find this game.");
+        return;
+    }
+    const zone = zoneURL(file.url);
     const request = new URL(window.__gnl?.r(zone)||zone, location.href);
     request.searchParams.set('__gn_view','1');
-    window.open(request.href, "_blank");
+    const gameTab = window.open("about:blank", "_blank");
+    if (!gameTab) {
+        alert("Allow pop-ups to open this game in a new tab.");
+        return;
+    }
+    gameTab.document.title = file.name;
+    gameTab.document.documentElement.style.cssText = "width:100%;height:100%;overflow:hidden";
+    gameTab.document.body.style.cssText = "margin:0;width:100%;height:100%;overflow:hidden";
+    const frame = gameTab.document.createElement("iframe");
+    frame.src = request.href;
+    frame.title = file.name;
+    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+    gameTab.document.body.appendChild(frame);
+    gameTab.opener = null;
 }
 
 function closeZone() {
